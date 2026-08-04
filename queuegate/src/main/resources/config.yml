@@ -1,0 +1,139 @@
+# QueueGate — 人数制限と待機列
+#
+# 独立した2つの機能がある。本番では queue サーバーに置いて「待機列」だけを使う。
+#
+#   enabled       … ログイン人数ゲート。上限を超えたらキックする（1.0.0 からの機能）
+#   queue.enabled … 待機列。/queuein で並び、空きが出た順に本鯖へ送る（2.0.0 で追加）
+#
+# 緊急停止: /qg off（ログインゲート） / /qg queue off（待機列）。
+#           どちらも config に保存され、サーバーを再起動しても止まったままになる。
+
+# ============================================================ ログイン人数ゲート
+
+# このサーバー自身への参加を人数で制限する。
+# **queue サーバーでは false。** 全員入れて待機列に並ばせるのが仕事なので、
+# ここで弾いてしまうと待つ場所が無くなる。
+enabled: false
+
+# 上限人数。
+#   正の値 … その人数まで
+#   0      … バイパス対象のみ（メンテナンス用）
+#   -1     … 無制限
+#
+# ★ queue.enabled: true のときは意味が変わる。
+#   「このサーバーの収容人数」ではなく **queue.counted-servers の合計人数の上限** になる。
+#   hub + main + sigen を合わせて何人まで入れるか、を書く。
+#   /qg max <数値> で変更できる。
+#
+#   ★ 送り先の server.properties の max-players（本番は 300）より必ず小さくすること。
+#     バニラ側が先に満員判定を出すと、QueueGate が空きだと思って送った人が弾かれ、
+#     queue へ跳ね返ってくる。差分がバイパス勢と転送中の余裕になる。
+max-players: 150
+
+# バニラが「満員」で拒否したとき、QueueGate 側に空きがあれば参加を許可し直すか。
+# バニラ自身の満員メッセージだったときだけ覆すので、
+# 他プラグインがメンテナンス等で出した拒否は覆さない。
+override-vanilla-full: true
+
+# バイパス対象（OP・下のリストの人）も max-players の枠を消費するか。
+#   true  … 上限20でOPが1人入ると、一般は19人まで（合計は20人を超える）
+#   false … バイパス勢は枠を消費しない（一般が常に20人入れる）
+count-bypass-in-limit: true
+
+server-list:
+  # サーバーリストに表示される最大人数を max-players に合わせる（表示のみ。判定には使わない）
+  override-max: true
+
+# ============================================================ 待機列
+
+queue:
+  # 待機列を動かす。**queue サーバーでだけ true にする。**
+  # hub / main / sigen で true にすると、そこでも列ができて二重になる。
+  enabled: true
+
+  # 空きが出たときに送る先。velocity.toml の [servers] のキーと綴りを完全に一致させること。
+  # Velocity は知らないサーバー名を受け取っても黙って無視する。
+  target: hub
+
+  # 上限を計算するときに人数を合計するサーバー。
+  # **target をここに必ず含めること。** 含めないと送った人が数えられず、上限を無視して送り続ける。
+  # このサーバー（queue）自身は入れない。待っている人は枠を使っていないため。
+  counted-servers:
+    - hub
+    - main
+    - sigen
+
+  # Velocity に人数を問い合わせる間隔（tick）。20 tick = 1 秒。
+  poll-interval-ticks: 40
+
+  # 送り出しと順番表示の周期（tick）。
+  tick-interval-ticks: 20
+
+  # 1周期で何人まで送るか。空きが大量にあるときに一気に流し込みたくなければ小さくする。
+  send-per-tick: 1
+
+  # 送り出したあと、人数に反映されないまま何ミリ秒待って諦めるか。
+  # 諦めた時点でまだこのサーバーに居るなら、転送は失敗している。列の先頭に戻す。
+  reservation-expire-ms: 15000
+
+  # 「送り出しより後の人数サンプルが揃った」と認めるまでの猶予（ミリ秒）。
+  # 短すぎると到着前に予約を落として枠を二重に配る。poll-interval-ticks より長くする。
+  reservation-settle-ms: 2000
+
+  # true にすると、接続してきた時点で自動的に列の最後尾に並ぶ（/queuein を打たなくてよい）。
+  # false なら /queuein を打った人だけが並ぶ。queue を PvP アリーナとして使うなら false。
+  auto-join-on-connect: false
+
+  # バイパス対象（OP・bypass.players）は列に並ばず即 target へ送る。
+  bypass-auto-send: true
+
+  # 待っている間の順番の見せ方。actionbar / chat / none
+  #   actionbar … 画面下に毎周期表示（うるさくない）
+  #   chat      … 順番が変わったときだけチャットに出す
+  #   none      … 出さない（/queue で自分から見る）
+  display: actionbar
+
+# ============================================================ バイパス
+
+bypass:
+  # OP を制限の対象外にする
+  op: true
+  # queuegate.bypass 権限の持ち主を制限の対象外にする。
+  # 権限プラグインによってはログイン判定の時点でまだ権限が適用されていないことがあるため、
+  # 確実に通したい相手は下の players に MCID を書くこと。
+  permission: true
+  # 制限を超えて参加できる MCID。UUID で書いてもよい（改名対策）。
+  # ・必ず「- 名前」のリスト形式で書く（スカラーで書くと全員バイパスされなくなる）
+  # ・誰も指定しないときは players: [] と書く。この項目ごと消すと既定値に戻る
+  # ・Bedrock（Floodgate）のプレイヤーは名前にプレフィックスが付き UUID も別形式なので、
+  #   UUID で指定するほうが確実
+  players:
+    - MIYA_Megmilk
+
+# ============================================================ メッセージ
+
+messages:
+  prefix: "<gray>[<aqua>QueueGate</aqua>]</gray> "
+
+  # 満員で弾いたときのキック画面。<online> と <max> は実際の値に置き換わる
+  full: "<red>サーバーが満員です。</red>\n<gray>現在 <white><online></white> / <white><max></white> 人</gray>\n\n<yellow>しばらく待ってから再接続してください。</yellow>"
+
+  # 待機列。使える置き換え:
+  #   <position> 自分の順番（1始まり。並んでいなければ -）
+  #   <size>     待機人数
+  #   <online>   送り先の合計人数（不明なら ?）
+  #   <max>      上限
+  #   <target>   送り先のサーバー名
+  queue:
+    guide: "<yellow><click:run_command:'/queuein'><hover:show_text:'クリックで /queuein'>[ここをクリック]</hover></click> または <white>/queuein</white> で待機列に並べます。<gray>（現在 <white><size></white> 人待ち）"
+    joined: "<green>待機列に並んだ。</green> <yellow><position></yellow> 番目 <gray>/ <white><size></white> 人待機中"
+    already: "<yellow>もう並んでいる。</yellow> <white><position></white> 番目 <gray>/ <white><size></white> 人待機中 <gray>（抜けるなら /queueout）"
+    left: "<yellow>待機列から抜けた。</yellow><gray>並び直すなら /queuein"
+    not-in-queue: "<gray>待機列に並んでいない。<white>/queuein</white> で並べる"
+    position: "<yellow><position></yellow> 番目 <gray>/ <white><size></white> 人待機中 <dark_gray>(<target> 側 <online>/<max>)"
+    status: "<aqua>待機列 <white><size></white> 人<gray> / 自分は <white><position></white> 番目 <dark_gray>(<target> 側 <online>/<max>)"
+    disabled: "<red>待機列は今止まっている。</red><gray>管理者に連絡してください"
+    unknown-count: "<gray>本鯖の人数をまだ取得できていない。少し待つと順番が動きます"
+    sending: "<green>空きが出た。<white><target></white> へ移動する…</green>"
+    send-failed: "<red>転送できなかった。<gray>列の先頭に戻した"
+    players-only: "<red>このコマンドはプレイヤーのみ。</red>"
