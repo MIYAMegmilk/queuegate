@@ -1,6 +1,5 @@
 package com.syatiku.queuegate;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -33,22 +32,10 @@ public final class QueueListener implements Listener {
         }
         Player player = event.getPlayer();
 
-        // バイパス勢は並ばせない。OP が締め出されると復旧作業ができなくなる
-        if (plugin.isBypassAutoSend() && plugin.isBypassing(player)) {
-            // 参加した同じ tick に Connect を流すと Velocity 側で取りこぼされることがある。
-            // 1 tick 待ってから送る
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (!player.isOnline() || !plugin.isQueueEnabled()) {
-                    return;
-                }
-                if (!plugin.sendToTarget(player)) {
-                    plugin.getLogger().warning("バイパス対象 " + player.getName() + " を "
-                            + plugin.getTargetServer() + " へ送れなかった");
-                }
-            });
-            return;
-        }
-
+        // **参加しただけでは誰も送らない。バイパス対象も同じ。**
+        // 2.0.0 はここでバイパス勢を即転送していたが、queue の OP が全員バイパス対象だったため
+        // 「/queuein を打っていないのに hub へ飛ぶ」状態になっていた。
+        // バイパスの効き先は「/queuein したときに上限を無視する」ことだけにした。
         if (plugin.isAutoJoinOnConnect()) {
             plugin.getWaitingQueue().add(player.getUniqueId());
         }

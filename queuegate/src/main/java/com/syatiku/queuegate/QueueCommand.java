@@ -54,8 +54,9 @@ public final class QueueCommand implements CommandExecutor, TabCompleter {
     }
 
     private void handleJoin(Player player, WaitingQueue queue, UUID uuid) {
-        // バイパス勢は並ばずにそのまま送る。列に入れても先頭で待つだけになる
-        if (plugin.isBypassAutoSend() && plugin.isBypassing(player)) {
+        // バイパス勢はここで初めて優遇される。**/queuein を打つことは全員に要求する。**
+        // 上限が埋まっていても並ばずに送るのがバイパスの意味。
+        if (plugin.isBypassIgnoresLimit() && plugin.isBypassing(player)) {
             queue.remove(uuid);
             if (plugin.sendToTarget(player)) {
                 player.sendMessage(plugin.queueMessage("sending",

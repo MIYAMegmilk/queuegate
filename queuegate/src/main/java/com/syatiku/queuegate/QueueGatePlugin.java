@@ -87,7 +87,7 @@ public final class QueueGatePlugin extends JavaPlugin {
     private volatile long reservationExpireMs;
     private volatile long reservationSettleMs;
     private volatile boolean autoJoinOnConnect;
-    private volatile boolean bypassAutoSend;
+    private volatile boolean bypassIgnoresLimit;
     private volatile String displayMode;
 
     @Override
@@ -175,9 +175,13 @@ public final class QueueGatePlugin extends JavaPlugin {
         tickIntervalTicks = Math.max(5L, getConfig().getLong("queue.tick-interval-ticks", 20L));
         sendPerTick = Math.max(1, getConfig().getInt("queue.send-per-tick", 1));
         reservationExpireMs = Math.max(3_000L, getConfig().getLong("queue.reservation-expire-ms", 15_000L));
-        reservationSettleMs = Math.max(500L, getConfig().getLong("queue.reservation-settle-ms", 2_000L));
+        reservationSettleMs = Math.max(500L, getConfig().getLong("queue.reservation-settle-ms", 5_000L));
         autoJoinOnConnect = getConfig().getBoolean("queue.auto-join-on-connect", false);
-        bypassAutoSend = getConfig().getBoolean("queue.bypass-auto-send", true);
+        bypassIgnoresLimit = getConfig().getBoolean("queue.bypass-ignores-limit", true);
+        if (getConfig().isSet("queue.bypass-auto-send")) {
+            getLogger().warning("queue.bypass-auto-send は 2.0.1 で廃止した（参加しただけで送られてしまうため）。"
+                    + "queue.bypass-ignores-limit に置き換わっている。この項目は無視する");
+        }
         displayMode = getConfig().getString("queue.display", "actionbar").toLowerCase(Locale.ROOT);
 
         if (queueEnabled && !containsIgnoreCase(countedServers, targetServer)) {
@@ -364,8 +368,9 @@ public final class QueueGatePlugin extends JavaPlugin {
         return autoJoinOnConnect;
     }
 
-    public boolean isBypassAutoSend() {
-        return bypassAutoSend;
+    /** バイパス対象が /queuein したとき、上限を無視してその場で送るか。 */
+    public boolean isBypassIgnoresLimit() {
+        return bypassIgnoresLimit;
     }
 
     public String getDisplayMode() {
@@ -424,11 +429,17 @@ public final class QueueGatePlugin extends JavaPlugin {
      * 予約の後始末。QueueTicker から毎周期呼ぶ。
      *
      * 予約を落とす条件は2つ。
-     *   1. 予約より後の人数サンプルが全サーバーぶん揃った（＝到着が人数に反映されたはず）
+     *   1. **このサーバーから居なくなった**うえで、予約より後の人数サンプルが全サーバーぶん揃った
+     *      （＝転送が成立し、人数にも反映された）
      *   2. reservation-expire-ms を過ぎた（人数が止まっている場合の保険）
      *
-     * 落とした時点でまだこのサーバーに居るなら、転送は成立していない。列の先頭に戻す。
-     * 最後尾に回すと、失敗した人がいつまでも入れなくなる。
+     * **「人数サンプルが更新された」だけで成否を判定してはいけない。**
+     * 本番の実測で、参加から送り先に接続完了するまで約4秒かかっていた。
+     * その間に人数の問い合わせ（2秒間隔）は何度も往復するので、
+     * サンプルの更新だけを見ると転送中の人を「失敗」と誤判定して列に戻してしまう。
+     * 実際に 2026-08-04 の初回投入でこれが起きた。
+     *
+     * 失敗と断定するのは **reservation-expire-ms を過ぎてもまだ居るとき** だけにする。
      */
     public void expireReservations() {
         if (reservations.isEmpty()) {
@@ -441,25 +452,33 @@ public final class QueueGatePlugin extends JavaPlugin {
             UUID uuid = entry.getKey();
             long reservedAt = entry.getValue();
 
-            boolean settled = oldestSample > 0 && oldestSample > reservedAt + reservationSettleMs;
+            Player player = Bukkit.getPlayer(uuid);
+            boolean gone = player == null || !player.isOnline();
+            boolean counted = oldestSample > 0 && oldestSample > reservedAt + reservationSettleMs;
             boolean stale = now - reservedAt > reservationExpireMs;
-            if (!settled && !stale) {
+
+            // 成功: 居なくなり、かつ送り先の人数にも乗ったはず
+            if (gone && counted) {
+                reservations.remove(uuid, reservedAt);
+                continue;
+            }
+            if (!stale) {
                 continue;
             }
             if (!reservations.remove(uuid, reservedAt)) {
                 continue;
             }
-
-            Player player = Bukkit.getPlayer(uuid);
-            if (player == null || !player.isOnline() || !queueEnabled) {
+            if (gone || !queueEnabled) {
+                // 期限切れだが既に居ない。転送は成立している（人数の反映が遅れているだけ）
                 continue;
             }
-            // まだ居る = 転送されなかった（送り先のバニラ上限で弾かれた等）
+            // 期限を過ぎてもまだ居る = 本当に転送されなかった
             if (waitingQueue.addFirst(uuid)) {
                 player.sendMessage(message(rawQueueMessage("send-failed",
                         "<red>転送できなかった。<gray>列の先頭に戻した")));
                 getLogger().warning(player.getName() + " を " + targetServer
-                        + " へ送れなかった。送り先の server.properties の max-players を確認すること");
+                        + " へ送れなかった。送り先の server.properties の max-players と"
+                        + " whitelist を確認すること");
             }
         }
     }

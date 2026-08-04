@@ -1,5 +1,5 @@
 name: QueueGate
-version: 2.0.0
+version: 2.0.1
 api-version: '1.21'
 main: com.syatiku.queuegate.QueueGatePlugin
 description: 人数制限と待機列。queue サーバーに置き、空きが出た順に本鯖へ送る。
