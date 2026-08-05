@@ -113,7 +113,8 @@ public final class QueueGatePlugin extends JavaPlugin {
         }
 
         QueueCommand queueCommand = new QueueCommand(this);
-        for (String name : List.of("queuein", "queueout", "queue")) {
+        // queue / q は queuein のエイリアスなので個別に登録しない（getCommand は null を返す）
+        for (String name : List.of("queuein", "queueout")) {
             PluginCommand command = getCommand(name);
             if (command == null) {
                 getLogger().warning("コマンド " + name + " が plugin.yml に登録されていない");

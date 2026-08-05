@@ -48,16 +48,23 @@ queue 側の設定は `enabled: false` / `queue.enabled: true`。
 
 | | 権限 | |
 |---|---|---|
-| `/queuein`（`/qin`） | `queuegate.queue`（既定 true） | 待機列に並ぶ |
+| `/queuein`（`/qin` `/queue` `/q`） | `queuegate.queue`（既定 true） | 待機列に並ぶ。並んだ状態で打つと自分の順番と待機人数が返る |
 | `/queueout`（`/qout`） | `queuegate.queue` | 待機列から抜ける |
-| `/queue` | `queuegate.queue` | 自分の順番と待機人数 |
 | `/qg status` | `queuegate.admin` | 上限・バイパス・待機列・各サーバーの人数 |
 | `/qg max <数値>` | `queuegate.admin` | 上限を変更（`-1` で無制限） |
 | `/qg queue on\|off\|clear\|list` | `queuegate.admin` | 待機列の操作 |
 | `/qg on` / `/qg off` | `queuegate.admin` | **ログイン人数ゲート**の切り替え。待機列は止まらない |
 
-`/queue` に `/q` のエイリアスは付けていない（他プラグインと衝突しやすい）。
-queue サーバーの既存コマンドは `/pvp`（pvpkit.sk）と `/ctag`（combattag.sk）だけで、衝突しない。
+**2.1.0 で `/queue` と `/q` を `/queuein` のエイリアスにした。** それまで `/queue` は
+「順番を見るだけ」の別コマンドだったが、打っても並べないのは直感に反するので廃止した。
+順番は並んだ状態でもう一度打てば `already` で返るので、見る手段は失われていない。
+
+エイリアスにしているので `command.getName()` は常に `queuein` になる。別コマンドとして
+登録し直さないこと（`QueueGatePlugin` の登録ループにも入れない）。
+
+queue サーバーでロードされている jar は 7 個（`floodgate` / `QueueGate` / `ViaVersion` /
+`ViaBackwards` / `ViaRewind` / `WorldEdit` / `WorldGuard`）で、`q` や `queue` を登録する
+ものは無いことを確認済み（2026-08-06 実測）。万一あとから衝突したら `/queuegate:q` で呼べる。
 
 ## 設計上、外してはいけないところ
 
@@ -75,7 +82,7 @@ queue サーバーの既存コマンドは `/pvp`（pvpkit.sk）と `/ctag`（co
 ```bash
 cd queuegate
 gradle build
-# → build/libs/QueueGate-2.0.0.jar
+# → build/libs/QueueGate-2.1.0.jar
 ```
 
 Gradle 9.6.1 / Java 21 / `io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT`。

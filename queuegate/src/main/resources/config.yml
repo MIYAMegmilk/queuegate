@@ -3,7 +3,7 @@
 # 独立した2つの機能がある。本番では queue サーバーに置いて「待機列」だけを使う。
 #
 #   enabled       … ログイン人数ゲート。上限を超えたらキックする（1.0.0 からの機能）
-#   queue.enabled … 待機列。/queuein で並び、空きが出た順に本鯖へ送る（2.0.0 で追加）
+#   queue.enabled … 待機列。/queuein（/q /queue）で並び、空きが出た順に本鯖へ送る（2.0.0 で追加）
 #
 # 緊急停止: /qg off（ログインゲート） / /qg queue off（待機列）。
 #           どちらも config に保存され、サーバーを再起動しても止まったままになる。
@@ -100,7 +100,7 @@ queue:
   # 待っている間の順番の見せ方。actionbar / chat / none
   #   actionbar … 画面下に毎周期表示（うるさくない）
   #   chat      … 順番が変わったときだけチャットに出す
-  #   none      … 出さない（/queue で自分から見る）
+  #   none      … 出さない（並んだ状態で /q を打つと順番が返る）
   display: actionbar
 
 # ============================================================ バイパス
@@ -141,7 +141,6 @@ messages:
     left: "<yellow>待機列から抜けた。</yellow><gray>並び直すなら /queuein"
     not-in-queue: "<gray>待機列に並んでいない。<white>/queuein</white> で並べる"
     position: "<yellow><position></yellow> 番目 <gray>/ <white><size></white> 人待機中 <dark_gray>(<target> 側 <online>/<max>)"
-    status: "<aqua>待機列 <white><size></white> 人<gray> / 自分は <white><position></white> 番目 <dark_gray>(<target> 側 <online>/<max>)"
     disabled: "<red>待機列は今止まっている。</red><gray>管理者に連絡してください"
     unknown-count: "<gray>本鯖の人数をまだ取得できていない。少し待つと順番が動きます"
     sending: "<green>空きが出た。<white><target></white> へ移動する…</green>"

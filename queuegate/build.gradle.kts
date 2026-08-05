@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "com.syatiku.queuegate"
-version = "2.0.1"
+version = "2.1.0"
 
 // ディレクトリ名が queuegate なので、そのままだと queuegate-2.0.0.jar になる。
 // 本番の plugins/ に並ぶ名前を QueueGate に揃える。

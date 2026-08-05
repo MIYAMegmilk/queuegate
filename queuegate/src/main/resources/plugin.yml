@@ -1,5 +1,5 @@
 name: QueueGate
-version: 2.0.1
+version: 2.1.0
 api-version: '1.21'
 main: com.syatiku.queuegate.QueueGatePlugin
 description: 人数制限と待機列。queue サーバーに置き、空きが出た順に本鯖へ送る。
@@ -13,22 +13,22 @@ commands:
     aliases: [qg, qgate]
     permission: queuegate.admin
     permission-message: このコマンドを使う権限がありません。
+  # queue / q は queuein のエイリアス。**別コマンドとして登録しない。**
+  # エイリアスなら command.getName() は queuein のままなので QueueCommand の分岐が効く。
+  # 2.1.0 まで queue は「順番を見るだけ」の別コマンドだったが、打っても並べないのは
+  # 直感に反するので廃止した。並んだ状態で打つと already で順番が返る。
+  # queue サーバーでロードされている jar（floodgate / Via×3 / WorldEdit / WorldGuard）に
+  # q・queue を登録するものが無いことは確認済み。衝突したら /queuegate:q で呼べる。
   queuein:
     description: 待機列に登録する
     usage: /queuein
-    aliases: [qin]
+    aliases: [qin, queue, q]
     permission: queuegate.queue
     permission-message: このコマンドを使う権限がありません。
   queueout:
     description: 待機列から抜ける
     usage: /queueout
     aliases: [qout]
-    permission: queuegate.queue
-    permission-message: このコマンドを使う権限がありません。
-  # /q のエイリアスは付けない。他プラグインと衝突しやすい
-  queue:
-    description: 待機列の状況と自分の順番を見る
-    usage: /queue
     permission: queuegate.queue
     permission-message: このコマンドを使う権限がありません。
 
@@ -40,5 +40,5 @@ permissions:
     description: 人数制限を無視して参加できる／待機列に並ばずに本鯖へ入れる
     default: false
   queuegate.queue:
-    description: 待機列のコマンド（/queuein /queueout /queue）を使用できる
+    description: 待機列のコマンド（/queuein /queueout）を使用できる
     default: true
